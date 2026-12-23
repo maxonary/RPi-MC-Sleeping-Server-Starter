@@ -224,7 +224,8 @@ export class SleepingContainer implements ISleepingServer {
     }
     if (status !== ServerStatus.Sleeping) {
       const portTaken = await isPortTaken(this.settings.serverPort);
-      if (portTaken) {
+      const readinessPort = this.settings.readinessPort;
+      if (portTaken && (!readinessPort || await isPortTaken(readinessPort))) {
         status = ServerStatus.Running;
       } else {
         status = ServerStatus.Starting;
