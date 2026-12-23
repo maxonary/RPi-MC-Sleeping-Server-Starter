@@ -89,7 +89,12 @@ export class SleepingWeb implements ISleepingServer {
     });
 
     this.app.post(`${this.webPath}/wakeup`, async (req, res) => {
-      res.send("received");
+      const wakeOnly = req.query.action === "wake";
+      if (wakeOnly && req.query.response === "retry") {
+        res.status(503).set("Retry-After", "15").json({ message: "Minecraft is starting. Try again shortly." });
+      } else {
+        res.send("received");
+      }
 
       const currentStatus = await this.sleepingContainer.getStatus();
       switch (currentStatus) {
@@ -105,6 +110,7 @@ export class SleepingWeb implements ISleepingServer {
           break;
         case ServerStatus.Running:
           {
+            if (wakeOnly) break;
             this.logger.info(
               `[WebServer]${this.getIp(
                 req.socket

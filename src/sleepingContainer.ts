@@ -36,6 +36,7 @@ export class SleepingContainer implements ISleepingServer {
 
   isClosing = false;
   restartAsked?: boolean = false;
+  private resumingSleep = false;
 
   constructor(callBack: (settings: Settings) => void) {
     this.logger = getLogger();
@@ -185,6 +186,7 @@ export class SleepingContainer implements ISleepingServer {
 
   startMinecraft = () => {
     const onMcClosed = async () => {
+      this.resumingSleep = true;
       if (this.settings.discordWebhook && this.discord) {
         await this.discord.onServerStop();
       }
@@ -196,16 +198,20 @@ export class SleepingContainer implements ISleepingServer {
       );
 
       setTimeout(async () => {
-        if (this.restartAsked) {
-          this.restartAsked = false;
-          this.logger.info(`[Container] Restart asked. Launching MC...`);
-          this.launchMinecraftProcess(onMcClosed);
-          return;
-        }
+        try {
+          if (this.restartAsked) {
+            this.restartAsked = false;
+            this.logger.info(`[Container] Restart asked. Launching MC...`);
+            this.launchMinecraftProcess(onMcClosed);
+            return;
+          }
 
-        this.reloadSettings();
-        this.logger.info("[Container] ...Too late !...");
-        await this.init();
+          this.reloadSettings();
+          this.logger.info("[Container] ...Too late !...");
+          await this.init();
+        } finally {
+          this.resumingSleep = false;
+        }
       }, this.settings.restartDelay); // restart sss server
     };
 
@@ -218,13 +224,15 @@ export class SleepingContainer implements ISleepingServer {
   };
 
   getStatus = async () => {
+    if (this.isClosing || this.resumingSleep) return ServerStatus.Starting;
     let status = ServerStatus.Stopped;
     if (this.sleepingMcServer) {
       status = this.sleepingMcServer?.getStatus();
     }
     if (status !== ServerStatus.Sleeping) {
       const portTaken = await isPortTaken(this.settings.serverPort);
-      if (portTaken) {
+      const readinessPort = this.settings.readinessPort;
+      if (portTaken && (!readinessPort || await isPortTaken(readinessPort))) {
         status = ServerStatus.Running;
       } else {
         status = ServerStatus.Starting;

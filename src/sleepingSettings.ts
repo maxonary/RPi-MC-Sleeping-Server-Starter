@@ -19,6 +19,7 @@ export type Settings = {
   serverMOTD?: string;
   serverPort: number;
   bedrockPort?: number;
+  readinessPort?: number;
   maxPlayers: number;
   loginMessage: string;
   serverOnlineMode: boolean;
